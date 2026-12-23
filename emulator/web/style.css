@@ -302,6 +302,11 @@ footer a {
   color: inherit;
 }
 
+#update a {
+  color: var(--accent);
+  font-weight: 600;
+}
+
 #events {
   margin-top: 18px;
   padding: 14px;

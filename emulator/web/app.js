@@ -10,6 +10,8 @@ let listed = false;
 
 const byId = (id) => document.getElementById(id);
 const pageTitle = document.title;
+const LATEST_RELEASE_URL = 'https://api.github.com/repos/robatistello/emulador-esc-bematech/releases/latest';
+const UPDATE_CHECK_INTERVAL = 24 * 60 * 60 * 1000;
 const REASONS = {
   cut: 'Finalizado por corte',
   idle: 'Finalizado após 60 segundos sem dados',
@@ -327,6 +329,60 @@ async function downloadImage() {
   }
 }
 
+function versionParts(version) {
+  return version.replace(/^v/, '').split('.').map(Number);
+}
+
+function isNewer(latest, current) {
+  const latestParts = versionParts(latest);
+  const currentParts = versionParts(current);
+
+  for (let index = 0; index < Math.max(latestParts.length, currentParts.length); index++) {
+    const difference = (latestParts[index] || 0) - (currentParts[index] || 0);
+    if (difference) {
+      return difference > 0;
+    }
+  }
+  return false;
+}
+
+// A API do GitHub sem login aceita 60 consultas por hora por IP; uma por dia basta.
+async function latestVersion() {
+  try {
+    const cached = JSON.parse(localStorage.getItem('latest-release'));
+    if (cached && Date.now() - cached.checkedAt < UPDATE_CHECK_INTERVAL) {
+      return cached.version;
+    }
+  } catch {}
+
+  const response = await fetch(LATEST_RELEASE_URL, { headers: { Accept: 'application/vnd.github+json' } });
+  if (!response.ok) {
+    throw Error(`GitHub respondeu ${response.status}.`);
+  }
+
+  const { tag_name: version } = await response.json();
+  try {
+    localStorage.setItem('latest-release', JSON.stringify({ checkedAt: Date.now(), version }));
+  } catch {}
+  return version;
+}
+
+async function checkForUpdate() {
+  const current = document.querySelector('footer').dataset.version;
+
+  let latest;
+  try {
+    latest = await latestVersion();
+  } catch {
+    return; // Sem internet ou com o GitHub bloqueado na rede, o aviso só não aparece.
+  }
+
+  if (isNewer(latest, current)) {
+    byId('update').querySelector('a').textContent = `Versão ${latest.replace(/^v/, '')} disponível`;
+    byId('update').hidden = false;
+  }
+}
+
 function updateThemeButton() {
   const label = document.documentElement.dataset.theme === 'dark' ? 'Usar tema claro' : 'Usar tema escuro';
 
@@ -385,3 +441,4 @@ byId('list').style.paddingRight = Math.max(0, 12 - (byId('list').offsetWidth - b
 updateUnread();
 updateThemeButton();
 refresh();
+checkForUpdate();

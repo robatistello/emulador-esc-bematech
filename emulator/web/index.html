@@ -64,8 +64,17 @@
       <div id="warnings"></div>
     </section>
   </main>
-  <footer>
-    Emulador EscBematech {{VERSION}} · desenvolvido por
+  <footer data-version="{{VERSION}}">
+    Emulador EscBematech {{VERSION}}
+    <span id="update" hidden>
+      ·
+      <a
+        href="https://github.com/robatistello/emulador-esc-bematech/releases/latest"
+        target="_blank"
+        rel="noopener"
+      ></a>
+    </span>
+    · desenvolvido por
     <a href="https://github.com/robatistello" target="_blank" rel="noopener">Rodrigo Batistello</a>
   </footer>
   <script src="/qrcode.js"></script>

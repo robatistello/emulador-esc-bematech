@@ -15,6 +15,7 @@ Funciona com qualquer sistema que imprima nesse padrão; no ACBr, corresponde ao
 - **Histórico persistente:** as 1000 impressões mais recentes ficam salvas entre reinicializações, com busca, download como imagem PNG ou com os bytes originais.
 - **Registro de eventos:** conexões e erros ficam registrados, sem o conteúdo das impressões, para ajudar a investigar problemas.
 - **Avisos de nova impressão:** com a aba em segundo plano, o título conta as impressões novas e o ícone ganha um ponto; a página pode mostrar cada impressão nova assim que chega.
+- **Aviso de versão nova:** uma vez por dia, a página consulta a última release no GitHub e, se houver versão mais nova, mostra um link no rodapé. É a única conexão externa, feita pelo navegador; sem acesso à internet, o aviso só não aparece.
 - **Gaveta registrada:** aberturas de gaveta aparecem no histórico com o número da gaveta e a duração do pulso.
 - **Sem instalação:** um executável único para Windows, na bandeja perto do relógio, e outro para Linux. Pelos fontes, só a biblioteca padrão do Python.
 
