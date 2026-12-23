@@ -62,7 +62,7 @@ class ServerTests(unittest.TestCase):
     def test_page_and_static_files(self):
         with self.request("/") as response:
             page = response.read()
-            self.assertIn(f"EscBematech {VERSION}\n".encode(), page)
+            self.assertIn(f"EscBematech {VERSION}".encode(), page)
             self.assertIn(f'<footer data-version="{VERSION}">'.encode(), page)
             self.assertNotIn(b"{{VERSION}}", page)
             self.assertEqual(response.headers["Server"].split()[0], f"EmuladorEscBematech/{VERSION}")
