@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { describe, test } = require('node:test');
 
-const { layoutPaper, qrMatrix } = require('../emulator/web/paper.js');
+const { layoutPaper, qrMatrix, code128Modules } = require('../emulator/web/paper.js');
 
 const span = (text, extra = {}) => ({ text, font: 'A', width: 1, height: 1, ...extra });
 const line = (spans, align = 'left') => ({ spans, align, spacing: 30 });
@@ -117,5 +117,74 @@ describe('qrMatrix', () => {
     });
 
     assert.equal(matrix.length, 45);
+  });
+});
+
+const barcode = (data, extra = {}) => ({
+  type: 'barcode',
+  spans: [],
+  align: 'left',
+  height: 50,
+  module_width: 2,
+  show_text: false,
+  data_base64: base64(data),
+  ...extra,
+});
+
+describe('code128Modules', () => {
+  test('uses code set C for an even number of digits', () => {
+    assert.equal(code128Modules('1234'), '110100111001011001110010001011000100100111101100011101011');
+  });
+
+  test('uses code set B for other text', () => {
+    const modules = code128Modules('A1');
+
+    assert.equal(modules.slice(0, 11), '11010010000');
+    assert.equal(modules.length, 11 * 4 + 13);
+  });
+
+  test('rejects bytes outside printable ASCII', () => {
+    assert.throws(() => code128Modules('café'), /ASCII/);
+  });
+});
+
+describe('layoutPaper with barcodes and images', () => {
+  test('draws bars with the module width in dots and follows the alignment', () => {
+    const row = layoutPaper([barcode('1234', { align: 'right' })])[0];
+    const last = row.marks.at(-1);
+
+    assert.equal(row.height, 50);
+    assert.equal(last.x + last.width, 576);
+    assert.equal(row.marks[0].x, 576 - 57 * 2);
+  });
+
+  test('prints the readable text below when enabled', () => {
+    const rows = layoutPaper([barcode('1234', { show_text: true, align: 'center' })]);
+
+    assert.deepEqual(rowTexts(rows), ['', '1234']);
+    assert.equal(rows[1].chunks[0].x, (576 - 4 * 12) / 2);
+  });
+
+  test('shrinks wide barcodes and warns about invalid data', () => {
+    const warnings = [];
+
+    const rows = layoutPaper([barcode('x'.repeat(60), { module_width: 6 }), barcode('ç')], warnings);
+
+    assert.equal(rows.length, 1);
+    assert.equal(Math.round(rows[0].marks.at(-1).x + rows[0].marks.at(-1).width), 576);
+    assert.equal(warnings.length, 2);
+  });
+
+  test('turns each image column into 24 dots, top bit first', () => {
+    const row = layoutPaper([
+      { type: 'image', spans: [], align: 'left', width: 2, data_base64: base64('\x80\x00\x01\xc0\x00\x00') },
+    ])[0];
+
+    assert.equal(row.height, 24);
+    assert.deepEqual(row.marks, [
+      { x: 0, y: 0, width: 2, height: 1 },
+      { x: 1, y: 1, width: 1, height: 1 },
+      { x: 0, y: 23, width: 1, height: 1 },
+    ]);
   });
 });

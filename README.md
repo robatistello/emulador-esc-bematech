@@ -11,7 +11,7 @@ Funciona com qualquer sistema que imprima nesse padrão; no ACBr, corresponde ao
 
 ## Recursos
 
-- **Prévia do papel:** cada impressão é desenhada em 48 colunas na fonte normal e 64 na condensada, com negrito, itálico, sublinhado, largura e altura dupla, alinhamento e QR code nativo. Serve para conferir o layout durante o desenvolvimento, mas é uma aproximação: fontes e espaçamentos podem diferir em detalhes, e imagens, logotipos e códigos de barras aparecem só como aviso.
+- **Prévia do papel:** cada impressão é desenhada em 48 colunas na fonte normal e 64 na condensada, com negrito, itálico, sublinhado, largura e altura dupla, alinhamento, QR code nativo, código de barras Code 128 e imagens. Serve para conferir o layout durante o desenvolvimento, mas é uma aproximação: fontes e espaçamentos podem diferir em detalhes, e logotipos e outros códigos de barras aparecem só como aviso.
 - **Histórico persistente:** as 1000 impressões mais recentes ficam salvas entre reinicializações, com busca, download como imagem PNG ou com os bytes originais.
 - **Registro de eventos:** conexões e erros ficam registrados, sem o conteúdo das impressões, para ajudar a investigar problemas.
 - **Avisos de nova impressão:** com a aba em segundo plano, o título conta as impressões novas e o ícone ganha um ponto; a página pode mostrar cada impressão nova assim que chega.
@@ -91,7 +91,9 @@ Interpreta inicialização e seleção EscBema, texto, quebras, alinhamento, neg
 
 O QR nativo `GS k Q` é desenhado no navegador, com níveis L/M/Q/H, o tamanho de módulo recebido e margem de quatro módulos, sem precisar de internet. Os bytes do conteúdo são preservados, e o QR é reduzido se passar de 40% da largura do papel. Se o conteúdo exceder a capacidade do nível de correção, o QR é omitido com um aviso.
 
-Não são desenhados, e geram aviso: imagens `ESC *`, logos `FS p` e códigos de barras. Não há modo página, USB, porta serial nem spooler do Windows. As fontes e dimensões são aproximadas. Comandos desconhecidos podem afetar os bytes seguintes. A referência dos comandos é o [ACBrEscBematech.pas](https://sourceforge.net/p/acbr/code/HEAD/tree/trunk2/Fontes/ACBrSerial/ACBrEscBematech.pas), do Projeto ACBr.
+O Code 128 (`GS k I`) segue a altura (`GS h`), a largura do módulo em pontos (`GS w`) e, com `GS H` diferente de zero, mostra o conteúdo abaixo das barras. Como na Bematech, o conjunto é escolhido sozinho: C para dígitos em quantidade par e B para o resto. As imagens `ESC *` de 24 pontos (densidade 33) são desenhadas faixa a faixa, uma por LF.
+
+Não são desenhados, e geram aviso: imagens `ESC *` de 8 pontos, logos `FS p` e as demais simbologias de código de barras. Não há modo página, USB, porta serial nem spooler do Windows. As fontes e dimensões são aproximadas. Comandos desconhecidos podem afetar os bytes seguintes. A referência dos comandos é o [ACBrEscBematech.pas](https://sourceforge.net/p/acbr/code/HEAD/tree/trunk2/Fontes/ACBrSerial/ACBrEscBematech.pas), do Projeto ACBr.
 
 ## Executar pelos fontes
 

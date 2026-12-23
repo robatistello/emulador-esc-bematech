@@ -66,6 +66,8 @@ GS_SELECT_MODE = 0xF9
 GS_BARCODE_SETTINGS = (GS_BARCODE_HEIGHT, GS_BARCODE_WIDTH, GS_BARCODE_TEXT, GS_BARCODE_FONT)
 GS_COMMAND_SIZES = {GS_SELECT_MODE: 4, GS_STATUS: 3, **{command: 3 for command in GS_BARCODE_SETTINGS}}
 QR_SYMBOLOGY = 0x51  # GS k Q
+CODE128_SYMBOLOGY = 0x49  # GS k I
+IMAGE_24_DOTS = 33  # ESC * de 24 pontos de altura em densidade dupla
 
 FS_LOGO = 0x70  # FS p
 
@@ -85,6 +87,7 @@ class Parser:
         self.spans = []
         self.events = []
         self.warnings = set()
+        self.image = None
         self.reset_style()
 
     def reset_style(self):
@@ -97,6 +100,9 @@ class Parser:
         self.height = 1
         self.line_spacing = 30
         self.encoding = "cp850"
+        self.barcode_height = 162
+        self.barcode_width = 3
+        self.barcode_text = False
 
     def print_qr(self, packet):
         error, module, version, encoding = packet[3:7]
@@ -120,6 +126,52 @@ class Parser:
             }
         )
 
+    def print_code128(self, packet):
+        data = packet[4:]
+        if not data:
+            return
+
+        if self.spans or self.text:
+            self.newline()
+
+        self.lines.append(
+            {
+                "type": "barcode",
+                "align": self.align,
+                "spans": [],
+                "height": self.barcode_height,
+                "module_width": self.barcode_width,
+                "show_text": self.barcode_text,
+                "data_base64": base64.b64encode(data).decode("ascii"),
+            }
+        )
+
+    def set_barcode(self, command, argument):
+        # Valores fora da faixa são ignorados, como na impressora.
+        if command == GS_BARCODE_HEIGHT and argument:
+            self.barcode_height = argument
+        elif command == GS_BARCODE_WIDTH and 1 <= argument <= 6:
+            self.barcode_width = argument
+        elif command == GS_BARCODE_TEXT:
+            self.barcode_text = argument % 0x30 != 0  # Aceita 0 a 3 ou '0' a '3'.
+
+    # Cada ESC * desenha uma faixa de 24 pontos, que vai para o papel no LF seguinte.
+    def print_image(self, packet):
+        if packet[2] != IMAGE_24_DOTS:
+            self.warnings.add("Imagem ESC * não renderizada.")
+            return
+
+        if self.spans or self.text:
+            self.newline()
+
+        self.image = {
+            "type": "image",
+            "align": self.align,
+            "spans": [],
+            "width": int.from_bytes(packet[3:5], "little"),
+            "data_base64": base64.b64encode(packet[5:]).decode("ascii"),
+        }
+
     def flush_text(self):
         if not self.text:
             return
@@ -139,6 +191,12 @@ class Parser:
 
     def newline(self):
         self.flush_text()
+        if self.image:
+            self.lines.append(self.image)
+            self.image = None
+            if not self.spans:
+                return
+
         self.lines.append({"align": self.align, "spans": self.spans, "spacing": self.line_spacing})
         self.spans = []
 
@@ -147,12 +205,13 @@ class Parser:
             return True
 
         return any(
-            line.get("type") == "qr" or any(span["text"].strip() for span in line["spans"]) for line in self.lines
+            line.get("type") in ("qr", "barcode", "image") or any(span["text"].strip() for span in line["spans"])
+            for line in self.lines
         )
 
     def finish(self, reason="disconnect"):
         self.flush_text()
-        if self.spans:
+        if self.spans or self.image:
             self.newline()
 
         # Sistemas costumam mandar inicialização ou avanço de papel logo depois do
@@ -306,7 +365,7 @@ class Parser:
         elif command == ESC_BEEP and packet[2] == 0x41:
             pass  # Beep: sem dispositivo físico.
         elif command == ESC_IMAGE:
-            self.warnings.add("Imagem ESC * não renderizada.")
+            self.print_image(packet)
         else:
             self.warnings.add(f"Comando ESC {command:02X} não suportado.")
 
@@ -322,8 +381,12 @@ class Parser:
 
         if command == GS_BARCODE and packet[2] == QR_SYMBOLOGY:
             self.print_qr(packet)
-        elif packet == SELECT_ESCBEMA or command in GS_BARCODE_SETTINGS:
-            pass  # Não mudam o que é desenhado.
+        elif command == GS_BARCODE and packet[2] == CODE128_SYMBOLOGY:
+            self.print_code128(packet)
+        elif command in GS_BARCODE_SETTINGS:
+            self.set_barcode(command, packet[2])
+        elif packet == SELECT_ESCBEMA:
+            pass  # Não muda o que é desenhado.
         elif command == GS_BARCODE:
             self.warnings.add("Código de barras não renderizado.")
         else:
