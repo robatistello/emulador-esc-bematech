@@ -51,7 +51,11 @@ class PrinterHandler(socketserver.BaseRequestHandler):
         self.saved += 1
 
     def handle(self):
-        parser = Parser(self.save)
+        with self.server.printer_lock:
+            self.serve(self.server.parser)
+
+    def serve(self, parser):
+        parser.save = self.save
         reason = "disconnect"
 
         try:
@@ -127,6 +131,10 @@ class PrinterServer(ExclusivePortMixin, socketserver.ThreadingTCPServer):
         self.connections = set()
         self.connection_lock = threading.Lock()
         self.stopping = False
+        # Um parser só, como a impressora: estilo, alinhamento e a linha sem LF
+        # continuam de um envio para o outro. O lock atende um envio por vez.
+        self.parser = Parser(None)
+        self.printer_lock = threading.Lock()
         super().__init__(*args, **kwargs)
 
     def process_request_thread(self, request, client_address):

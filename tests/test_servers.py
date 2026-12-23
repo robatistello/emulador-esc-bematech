@@ -59,6 +59,14 @@ class ServerTests(unittest.TestCase):
         self.assert_status(404, "/api/jobs/99")
         self.assert_status(404, "/api/jobs/abc")
 
+    def test_next_connection_continues_unfinished_line(self):
+        self.send(b"\x1ba\x01A\x1ba\x00\nB")
+        self.send(b"\x1ba\x01A\x1ba\x00\nB")
+
+        jobs = [self.get_json(f"/api/jobs/{number}")["lines"] for number in (1, 2)]
+        self.assertEqual([[line_text(line) for line in lines] for lines in jobs], [["A"], ["BA"]])
+        self.assertEqual(jobs[1][0]["align"], "center")
+
     def test_page_and_static_files(self):
         with self.request("/") as response:
             page = response.read()

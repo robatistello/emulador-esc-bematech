@@ -211,7 +211,9 @@ class Parser:
 
     def finish(self, reason="disconnect"):
         self.flush_text()
-        if self.spans or self.image:
+        # Na impressora, a linha sem LF fica guardada e sai no envio seguinte;
+        # só o corte a imprime junto com o envio atual.
+        if reason == "cut" and (self.spans or self.image):
             self.newline()
 
         # Sistemas costumam mandar inicialização ou avanço de papel logo depois do
@@ -231,7 +233,6 @@ class Parser:
 
         self.raw.clear()
         self.lines = []
-        self.spans = []
         self.events = []
         self.warnings.clear()
 
@@ -348,7 +349,10 @@ class Parser:
         elif command == ESC_DOUBLE_HEIGHT:
             self.height = 2 if argument else 1
         elif command == ESC_ALIGN:
-            self.align = ALIGNMENTS.get(argument, "left")
+            # Na impressora, ESC a com a linha já começada é ignorado: em "centro,
+            # texto, esquerda, LF", a linha e as seguintes continuam centralizadas.
+            if not (self.spans or self.image):
+                self.align = ALIGNMENTS.get(argument, "left")
         elif command == ESC_PRINT_MODE:
             self.apply_print_mode(argument)
         elif command == ESC_UNDERLINE:

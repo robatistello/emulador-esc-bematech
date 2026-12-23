@@ -110,7 +110,7 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(len(job["warnings"]), 3)
 
     def test_code128_with_settings_and_surrounding_text(self):
-        data = b"Antes\x1ba\x01\x1dw\x02\x1dh\x32\x1dH\x00\x1dkI\x04\x00\x1b\n7Depois\n\x1bw"
+        data = b"\x1ba\x01Antes\x1dw\x02\x1dh\x32\x1dH\x00\x1dkI\x04\x00\x1b\n7Depois\n\x1bw"
 
         lines = parse(data)[0]["lines"]
         barcode = lines[1]
@@ -144,6 +144,26 @@ class ParserTests(unittest.TestCase):
         job = parse(b"\x1b*\x21\x01\x00\xff\xff\xff\x1bw")[0]
 
         self.assertEqual(job["lines"][0]["type"], "image")
+
+    def test_alignment_after_text_is_ignored(self):
+        data = b"\x1ba\x01www.exemplo.com\x1ba\x00\nDepois\n\x1ba\x00\nEsquerda\n"
+
+        lines = parse(data)[0]["lines"]
+
+        self.assertEqual([line["align"] for line in lines], ["center", "center", "left", "left"])
+        self.assertEqual([line_text(line) for line in lines], ["www.exemplo.com", "Depois", "", "Esquerda"])
+
+    def test_line_without_line_feed_goes_to_next_connection(self):
+        data = b"\x1d\xf9 \x00\x1b2\x1bt\x02\x1ba\x01A\x1ba\x00\nB"
+        jobs = []
+        parser = Parser(jobs.append)
+
+        for _ in range(2):
+            parser.feed(data)
+            parser.close()
+
+        self.assertEqual([[line_text(line) for line in job["lines"]] for job in jobs], [["A"], ["BA"]])
+        self.assertEqual(jobs[1]["lines"][0]["align"], "center")
 
     def test_cut_preserves_printer_state_across_jobs(self):
         first, second = parse(b"\x1bEPrimeiro\n\x1bwSegundo\n\x1bm")
